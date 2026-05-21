@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maplink · Location Reasoning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e0c;
+    --surface: #111714;
+    --surface2: #181f1b;
+    --border: #1f2b23;
+    --border2: #2a3d2f;
+    --green: #00e87a;
+    --green-dim: #00e87a18;
+    --green-mid: #00e87a44;
+    --text: #e8efe9;
+    --muted: #6b8070;
+    --muted2: #3d5244;
+    --red: #ff6b6b;
+    --amber: #ffc340;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; }
+
+  .shell {
+    display: grid;
+    grid-template-columns: 270px 1fr;
+    grid-template-rows: 54px 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 800; font-size: 16px; letter-spacing: -0.3px;
+  }
+
+  .logo-mark {
+    width: 26px; height: 26px; background: var(--green); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .logo-mark svg { width: 14px; height: 14px; }
+
+  .pill {
+    font-family: var(--mono); font-size: 10px; color: var(--green);
+    background: var(--green-dim); border: 1px solid var(--green-mid);
+    border-radius: 4px; padding: 2px 8px; letter-spacing: 0.5px; text-transform: uppercase;
+  }
+
+  .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  .dot-label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* Sidebar */
+  aside {
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 18px 14px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+
+  .sec-label {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px;
+  }
+
+  .sug {
+    display: block; width: 100%; text-align: left;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 11px;
+    color: var(--text); font-family: var(--sans); font-size: 12.5px;
+    line-height: 1.45; cursor: pointer; margin-bottom: 6px;
+    transition: border-color .15s, background .15s;
+  }
+
+  .sug:hover { border-color: var(--green-mid); background: var(--green-dim); }
+  .sug-tag { font-family: var(--mono); font-size: 10px; color: var(--green); display: block; margin-bottom: 3px; }
+
+  /* Architecture stack */
+  .stack { display: flex; flex-direction: column; gap: 3px; }
+
+  .layer {
+    border-radius: 6px; padding: 7px 10px;
+    font-family: var(--mono); font-size: 11px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .l-llm  { background: #13132a; border: 1px solid #30306a; color: #9898ee; }
+  .l-core { background: #071a0e; border: 1px solid var(--green-mid); color: var(--green); font-weight: 500; }
+  .l-api  { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); }
+  .l-dot  { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .arr-dn { text-align: center; color: var(--muted2); font-size: 11px; }
+
+  /* Main */
+  main { display: flex; flex-direction: column; overflow: hidden; }
+
+  .chat { flex: 1; overflow-y: auto; padding: 28px 36px; display: flex; flex-direction: column; gap: 22px; }
+
+  /* Empty */
+  .empty { margin: auto; text-align: center; max-width: 440px; }
+  .empty-title { font-size: 26px; font-weight: 800; letter-spacing: -.5px; line-height: 1.2; margin-bottom: 10px; }
+  .empty-title em { color: var(--green); font-style: normal; }
+  .empty-sub { font-family: var(--mono); font-size: 11.5px; color: var(--muted); line-height: 1.8; }
+
+  /* Messages */
+  .msg { display: flex; flex-direction: column; gap: 5px; animation: fadeUp .22s ease both; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+  .msg-user { align-items: flex-end; }
+  .msg-agent { align-items: flex-start; }
+
+  .msg-lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing:.5px; text-transform:uppercase; padding: 0 4px; }
+
+  .bubble { border-radius: 12px; padding: 13px 17px; font-size: 14px; line-height: 1.65; }
+  .b-user  { background: var(--surface2); border: 1px solid var(--border2); max-width: 640px; border-bottom-right-radius: 3px; }
+  .b-agent { background: var(--surface); border: 1px solid var(--border); width: 100%; max-width: 780px; border-bottom-left-radius: 3px; }
+
+  /* Thinking */
+  .thinking {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 15px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; font-family: var(--mono); font-size: 12px; color: var(--muted);
+    max-width: 360px; animation: fadeUp .2s ease both;
+  }
+
+  .dots span {
+    display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--green); margin: 0 1.5px;
+    animation: blink 1.2s ease-in-out infinite;
+  }
+  .dots span:nth-child(2){animation-delay:.2s} .dots span:nth-child(3){animation-delay:.4s}
+  @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+  /* Result cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 9px; margin: 11px 0; }
+
+  .card {
+    background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 11px 13px;
+  }
+
+  .card-lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing:.5px; margin-bottom: 3px; }
+  .card-val { font-size: 22px; font-weight: 700; color: var(--green); letter-spacing: -.5px; line-height: 1.1; }
+  .card-unit { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* Route display */
+  .route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 9px 0; }
+  .rpt { background: var(--bg); border: 1px solid var(--border2); border-radius: 6px; padding: 3px 10px; font-family: var(--mono); font-size: 12px; }
+  .rarr { color: var(--green); }
+
+  /* Trace */
+  .trace { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 11px; }
+  .trace-hdr { font-family: var(--mono); font-size: 10px; color: var(--muted2); text-transform: uppercase; letter-spacing:.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .trace-hdr em { color: var(--green); font-style: normal; }
+
+  .tstep { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .ticon { width: 17px; height: 17px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 9px; flex-shrink: 0; }
+  .tok  { background: #071a0e; border: 1px solid var(--green-mid); color: var(--green); }
+  .terr { background: #1f0a0a; border: 1px solid #6e2222; color: var(--red); }
+  .trun { background: #1a1200; border: 1px solid #4a3000; color: var(--amber); }
+  .ttxt strong { color: var(--text); font-weight: 500; }
+  .tms { margin-left: auto; color: var(--muted2); font-size: 10px; }
+
+  /* Narrative */
+  .narrative { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin-bottom: 10px; }
+
+  /* Error */
+  .err-box { background: #1f0a0a; border: 1px solid #6e2222; border-radius: 8px; padding: 10px 14px; font-family: var(--mono); font-size: 12px; color: #ff9090; margin-top: 8px; }
+
+  /* Input */
+  .input-zone { padding: 14px 36px 22px; border-top: 1px solid var(--border); background: var(--bg); }
+
+  .input-wrap {
+    display: flex; gap: 10px; align-items: flex-end;
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 10px 12px;
+    transition: border-color .15s;
+  }
+
+  .input-wrap:focus-within { border-color: var(--green-mid); }
+
+  #inp {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: var(--sans); font-size: 14px;
+    resize: none; line-height: 1.5; max-height: 100px; min-height: 22px;
+  }
+
+  #inp::placeholder { color: var(--muted2); }
+
+  #sbtn {
+    width: 34px; height: 34px; background: var(--green); border: none;
+    border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: opacity .15s, transform .1s;
+  }
+
+  #sbtn:hover { opacity: .85; } #sbtn:active { transform: scale(.95); } #sbtn:disabled { opacity: .3; cursor: default; }
+  #sbtn svg { width: 15px; height: 15px; }
+
+  .hint { font-family: var(--mono); font-size: 10px; color: var(--muted2); margin-top: 6px; padding: 0 2px; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 14 14" fill="none">
+          <circle cx="7" cy="7" r="2.5" fill="#0a0e0c"/>
+          <path d="M7 1.5v1.2M7 11.3v1.2M1.5 7h1.2M11.3 7h1.2" stroke="#0a0e0c" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      Maplink
+    </div>
+    <span class="pill">Location Reasoning · Demo</span>
+    <div class="hdr-right">
+      <div class="dot"></div>
+      <span class="dot-label">APIs ativas</span>
+    </div>
+  </header>
+
+  <aside>
+    <div>
+      <div class="sec-label">Exemplos</div>
+      <button class="sug" onclick="useSug(this)">
+        <span class="sug-tag">→ ROTA + PEDÁGIO</span>
+        Qual o custo de pedágio de São Paulo SP para Campinas SP com caminhão de 2 eixos?
+      </button>
+      <button class="sug" onclick="useSug(this)">
+        <span class="sug-tag">→ DISTÂNCIA + TEMPO</span>
+        Quanto km e quanto tempo de carro de Belo Horizonte MG até Rio de Janeiro RJ?
+      </button>
+      <button class="sug" onclick="useSug(this)">
+        <span class="sug-tag">→ MULTI-TRECHO</span>
+        Pedágio de moto saindo de Curitiba PR passando por São Paulo SP chegando no Rio de Janeiro RJ?
+      </button>
+    </div>
+
+    <div>
+      <div class="sec-label">Arquitetura</div>
+      <div class="stack">
+        <div class="layer l-llm"><div class="l-dot" style="background:#9898ee"></div>Claude · linguagem</div>
+        <div class="arr-dn">↓ interpreta</div>
+        <div class="layer l-core"><div class="l-dot" style="background:var(--green)"></div>Location Reasoning</div>
+        <div class="arr-dn">↓ delega</div>
+        <div class="layer l-api"><div class="l-dot" style="background:var(--muted)"></div>Geocode API</div>
+        <div class="layer l-api"><div class="l-dot" style="background:var(--muted)"></div>Trip API</div>
+        <div class="layer l-api"><div class="l-dot" style="background:var(--muted)"></div>Toll API</div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="chat" id="chat">
+      <div class="empty" id="empty">
+        <div class="empty-title">Pergunte sobre<br><em>qualquer rota</em></div>
+        <div class="empty-sub">
+          O agente entende português natural,<br>
+          delega o cálculo para as APIs Maplink<br>
+          e devolve dados reais — sem alucinações.
+        </div>
+      </div>
+    </div>
+
+    <div class="input-zone">
+      <div class="input-wrap">
+        <textarea id="inp" rows="1"
+          placeholder="Ex: Pedágio de SP para Campinas com caminhão…"
+          onkeydown="onKey(event)" oninput="resize(this)"></textarea>
+        <button id="sbtn" onclick="send()" title="Enviar">
+          <svg viewBox="0 0 16 16" fill="none">
+            <path d="M2 8h12M8 2l6 6-6 6" stroke="#0a0e0c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="hint">Enter para enviar · Shift+Enter para nova linha · Dados reais via APIs Maplink</div>
+    </div>
+  </main>
+
+</div>
+<script>
+// ── Anthropic ────────────────────────────────────────────────────────────────
+const ANTHROPIC_API = 'https://api.anthropic.com/v1/messages';
+
+const SYSTEM_INTENT = `Você é o orquestrador de Location Reasoning da Maplink.
+Quando receber uma pergunta sobre rota, distância, tempo ou pedágio, responda APENAS com JSON:
+
+{"action":"compute_route","points":["endereço 1","endereço 2"],"vehicle":"TIPO","needs_toll":true,"needs_trip":true}
+
+Tipos de veículo: MOTORCYCLE | CAR | TRUCK_WITH_TWO_SINGLE_AXIS | TRUCK_WITH_TWO_DOUBLE_AXLES | TRUCK_WITH_THREE_DOUBLE_AXLES | BUS_WITH_TWO_DOUBLE_AXLES
+Padrão: CAR. Inclua estado nos endereços.
+Se não for sobre rota: {"action":"off_topic","message":"resposta aqui"}
+Sem texto fora do JSON.`;
+
+const SYSTEM_NARRATE = `Você é o agente Maplink. Dados reais foram calculados pelas APIs Maplink (não por você).
+Apresente em português de forma clara e direta em 2-3 frases. Use apenas os dados fornecidos.`;
+
+async function claude(system, userMsg) {
+  const r = await fetch(ANTHROPIC_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system,
+      messages: [{ role: 'user', content: userMsg }]
+    })
+  });
+  if (!r.ok) throw new Error('Claude API: ' + r.status);
+  const d = await r.json();
+  return d.content?.[0]?.text || '';
+}
+
+// ── Maplink via local backend ────────────────────────────────────────────────
+async function geocode(address) {
+  const r = await fetch('/api/geocode', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ address })
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Geocode falhou');
+  return d;
+}
+
+async function trip(points) {
+  const r = await fetch('/api/trip', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ points })
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Trip falhou');
+  return d;
+}
+
+async function toll(points, vehicleType) {
+  const r = await fetch('/api/toll', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ points, vehicleType })
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Toll falhou');
+  return d;
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function fmtKm(m)  { return m ? (m/1000).toFixed(1) : null; }
+function fmtTime(s) {
+  if (!s) return null;
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
+  return h > 0 ? `${h}h ${m}min` : `${m} min`;
+}
+function fmtBrl(v) { return v != null ? 'R$ ' + Number(v).toFixed(2).replace('.', ',') : null; }
+
+function detectVehicle(t) {
+  const l = t.toLowerCase();
+  if (l.includes('moto')) return 'MOTORCYCLE';
+  if (l.includes('ônibus') || l.includes('onibus')) return 'BUS_WITH_TWO_DOUBLE_AXLES';
+  if (l.includes('caminhão') || l.includes('caminhao')) {
+    if (l.match(/3\s*eixo/)) return 'TRUCK_WITH_THREE_DOUBLE_AXLES';
+    if (l.match(/4\s*eixo/)) return 'TRUCK_WITH_FOUR_DOUBLE_AXLES';
+    return 'TRUCK_WITH_TWO_SINGLE_AXIS';
+  }
+  return 'CAR';
+}
+
+function vehicleName(v) {
+  return { MOTORCYCLE:'Moto', CAR:'Carro', TRUCK_WITH_TWO_SINGLE_AXIS:'Caminhão 2 eixos',
+    TRUCK_WITH_TWO_DOUBLE_AXLES:'Caminhão 2 eixos duplos', TRUCK_WITH_THREE_DOUBLE_AXLES:'Caminhão 3 eixos',
+    BUS_WITH_TWO_DOUBLE_AXLES:'Ônibus' }[v] || v;
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── UI ────────────────────────────────────────────────────────────────────────
+function hideEmpty() { document.getElementById('empty')?.remove(); }
+
+function addMsg(role, html) {
+  hideEmpty();
+  const chat = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.className = 'msg msg-' + role;
+  d.innerHTML = html;
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+
+function showThinking(txt) {
+  hideEmpty();
+  const chat = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.id = 'thk';
+  d.className = 'msg msg-agent';
+  d.innerHTML = `<div class="thinking"><div class="dots"><span></span><span></span><span></span></div><span id="thk-txt">${esc(txt)}</span></div>`;
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function updateThinking(txt) {
+  const el = document.getElementById('thk-txt');
+  if (el) el.textContent = txt;
+}
+
+function removeThinking() { document.getElementById('thk')?.remove(); }
+
+// ── Main send ─────────────────────────────────────────────────────────────────
+async function send() {
+  const inp = document.getElementById('inp');
+  const btn = document.getElementById('sbtn');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = ''; resize(inp); btn.disabled = true;
+
+  addMsg('user', `<div class="msg-lbl">Você</div><div class="bubble b-user">${esc(text)}</div>`);
+  showThinking('Interpretando com Claude…');
+
+  const trace = [];
+  const t0 = Date.now();
+
+  try {
+    // 1. Claude interprets intent
+    const t1 = Date.now();
+    const raw = await claude(SYSTEM_INTENT, text);
+    const intent = JSON.parse(raw.replace(/```json|```/g,'').trim());
+    trace.push({ ok:true, label:'Claude · interpretação', detail:intent.action, ms: Date.now()-t1 });
+
+    if (intent.action === 'off_topic') {
+      removeThinking();
+      addMsg('agent', `<div class="msg-lbl">Agente Maplink</div><div class="bubble b-agent">${esc(intent.message)}</div>`);
+      btn.disabled = false; return;
+    }
+
+    // 2. Geocode
+    updateThinking('Geocodificando endereços…');
+    const pts = [];
+    for (const addr of intent.points) {
+      const t2 = Date.now();
+      const geo = await geocode(addr);
+      pts.push(geo);
+      trace.push({ ok:true, label:'Geocode API', detail: addr, ms: Date.now()-t2 });
+    }
+
+    const vt = intent.vehicle || detectVehicle(text);
+    let tripData = null, tollData = null;
+
+    // 3. Trip
+    if (intent.needs_trip !== false) {
+      updateThinking('Calculando rota (Trip API)…');
+      const t3 = Date.now();
+      try {
+        tripData = await trip(pts);
+        trace.push({ ok:true, label:'Trip API', detail:'rota calculada', ms: Date.now()-t3 });
+      } catch(e) {
+        trace.push({ ok:false, label:'Trip API', detail:e.message, ms: Date.now()-t3 });
+      }
+    }
+
+    // 4. Toll
+    if (intent.needs_toll !== false) {
+      updateThinking('Calculando pedágios (Toll API)…');
+      const t4 = Date.now();
+      try {
+        tollData = await toll(pts, vt);
+        trace.push({ ok:true, label:'Toll API', detail:vehicleName(vt), ms: Date.now()-t4 });
+      } catch(e) {
+        trace.push({ ok:false, label:'Toll API', detail:e.message, ms: Date.now()-t4 });
+      }
+    }
+
+    // 5. Extract metrics
+    const distM = tripData?.legs?.reduce((s,l)=>s+(l.distance||0),0) || tripData?.totalDistance || null;
+    const timeS = tripData?.legs?.reduce((s,l)=>s+(l.duration||0),0) || tripData?.totalDuration || null;
+    const tollVal = tollData?.total?.tagAmount ?? tollData?.totalTagAmount ?? tollData?.total?.amount ?? tollData?.totalAmount ?? null;
+
+    // 6. Claude narrates
+    updateThinking('Formulando resposta…');
+    const t5 = Date.now();
+    const summary = {
+      pontos: pts.map(p=>p.label),
+      veiculo: vehicleName(vt),
+      distancia: distM ? fmtKm(distM)+' km' : null,
+      tempo: fmtTime(timeS),
+      pedagio: fmtBrl(tollVal)
+    };
+    const narrative = await claude(SYSTEM_NARRATE,
+      `Pergunta: "${text}"\n\nDados das APIs Maplink:\n${JSON.stringify(summary, null, 2)}`);
+    trace.push({ ok:true, label:'Claude · narrativa', detail:'resposta gerada', ms: Date.now()-t5 });
+
+    removeThinking();
+
+    // Build HTML
+    const routeHtml = pts.map((p,i) =>
+      (i>0?'<span class="rarr">→</span>':'')+`<span class="rpt">${esc(p.label)}</span>`
+    ).join('');
+
+    let cardsHtml = '<div class="cards">';
+    if (distM) cardsHtml += `<div class="card"><div class="card-lbl">Distância</div><div class="card-val">${fmtKm(distM)}</div><div class="card-unit">km</div></div>`;
+    if (timeS) cardsHtml += `<div class="card"><div class="card-lbl">Tempo estimado</div><div class="card-val">${fmtTime(timeS)}</div><div class="card-unit">sem trânsito</div></div>`;
+    if (tollVal != null) cardsHtml += `<div class="card"><div class="card-lbl">Pedágio total</div><div class="card-val">${fmtBrl(tollVal)}</div><div class="card-unit">${vehicleName(vt)}</div></div>`;
+    cardsHtml += '</div>';
+
+    const traceHtml = trace.map(s=>`
+      <div class="tstep">
+        <div class="ticon ${s.ok?'tok':'terr'}">${s.ok?'✓':'✗'}</div>
+        <span class="ttxt"><strong>${esc(s.label)}</strong> · ${esc(s.detail)}</span>
+        <span class="tms">${s.ms}ms</span>
+      </div>`).join('');
+
+    const totalMs = Date.now()-t0;
+
+    addMsg('agent', `
+      <div class="msg-lbl">Agente Maplink</div>
+      <div class="bubble b-agent">
+        <div class="narrative">${esc(narrative)}</div>
+        <div class="route">${routeHtml}</div>
+        ${cardsHtml}
+        <div class="trace">
+          <div class="trace-hdr"><em>◎</em> APIs chamadas · ${trace.length} etapas · ${totalMs}ms total</div>
+          ${traceHtml}
+        </div>
+      </div>`);
+
+  } catch(e) {
+    removeThinking();
+    addMsg('agent', `
+      <div class="msg-lbl">Agente Maplink</div>
+      <div class="bubble b-agent">
+        <div class="narrative" style="color:var(--muted)">Não foi possível completar.</div>
+        <div class="err-box">⚠ ${esc(e.message)}</div>
+      </div>`);
+  }
+
+  btn.disabled = false;
+  document.getElementById('inp').focus();
+}
+
+function useSug(btn) {
+  const tag = btn.querySelector('.sug-tag');
+  const text = btn.textContent.replace(tag?.textContent||'','').trim();
+  document.getElementById('inp').value = text;
+  resize(document.getElementById('inp'));
+  send();
+}
+
+function onKey(e) { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); send(); } }
+function resize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,100)+'px'; }
+</script>
+</body>
+</html>
